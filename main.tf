@@ -43,9 +43,9 @@ module "route53" {
 module "compute" {
   source = "./modules/compute"
 
-  name_prefix = local.name_prefix
-  key_name    = var.key_name
-  os_type     = var.os_type
+  name_prefix        = local.name_prefix
+  key_name           = var.key_name
+  os_type            = var.os_type
   public_a_subnet_id = module.vpc.public_a_subnet_id
   frontend_subnet_id = module.vpc.frontend_subnet_id
   backend_subnet_id  = module.vpc.backend_subnet_id

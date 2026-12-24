@@ -16,14 +16,14 @@ provider "aws" {
 }
 
 resource "aws_s3_bucket" "terraform_state" {
-  bucket = "otms-terraform-state"
+  bucket = "otms-terraform-state-allstar"
 
   lifecycle {
     prevent_destroy = true
   }
 
   tags = {
-    Name      = "otms-terraform-state"
+    Name      = "otms-terraform-state-allstar"
     ManagedBy = "Terraform"
   }
 }

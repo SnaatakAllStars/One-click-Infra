@@ -9,7 +9,7 @@ terraform {
   }
 
   backend "s3" {
-    bucket  = "otms-terraform-state"
+    bucket  = "otms-terraform-state-allstar"
     key     = "dev/otms/terraform.tfstate"
     region  = "ap-south-1"
     encrypt = true

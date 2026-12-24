@@ -26,17 +26,17 @@ variable "os_type" {
 
 variable "instance_type_bastion" {
   type    = string
-  default = "t2.micro"
+  default = "t3.micro"
 }
 
 variable "instance_type_app" {
   type    = string
-  default = "t2.small"
+  default = "t3.micro"
 }
 
 variable "instance_type_db" {
   type    = string
-  default = "t3.medium"
+  default = "t3.micro"
 }
 
 variable "public_a_subnet_id" {
