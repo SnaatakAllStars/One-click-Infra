@@ -21,8 +21,9 @@ locals {
       path = "/api/employee/*"
     }
     attendance = {
-      port = 8081
-      path = "/api/attendance/*"
+      port              = 8081
+      path              = "/api/v1/attendance/*"
+      health_check_path = "/api/v1/attendance/health"
     }
     salary = {
       port = 8082
@@ -43,7 +44,7 @@ resource "aws_lb_target_group" "this" {
   vpc_id   = var.vpc_id
 
   health_check {
-    path                = "/"
+    path                = lookup(each.value, "health_check_path", "/")
     healthy_threshold   = 2
     unhealthy_threshold = 3
     timeout             = 5

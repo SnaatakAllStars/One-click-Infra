@@ -37,29 +37,29 @@ locals {
 
   asg_services = {
     frontend = {
-      subnet_id = var.frontend_subnet_id
-      sg_id     = var.frontend_sg_id
-      tg_arn    = var.target_group_arns["frontend"]
+      subnet_ids = var.frontend_subnet_ids
+      sg_id      = var.frontend_sg_id
+      tg_arn     = var.target_group_arns["frontend"]
     }
     employee = {
-      subnet_id = var.backend_subnet_id
-      sg_id     = var.backend_sg_ids["employee"]
-      tg_arn    = var.target_group_arns["employee"]
+      subnet_ids = var.backend_subnet_ids
+      sg_id      = var.backend_sg_ids["employee"]
+      tg_arn     = var.target_group_arns["employee"]
     }
     attendance = {
-      subnet_id = var.backend_subnet_id
-      sg_id     = var.backend_sg_ids["attendance"]
-      tg_arn    = var.target_group_arns["attendance"]
+      subnet_ids = var.backend_subnet_ids
+      sg_id      = var.backend_sg_ids["attendance"]
+      tg_arn     = var.target_group_arns["attendance"]
     }
     salary = {
-      subnet_id = var.backend_subnet_id
-      sg_id     = var.backend_sg_ids["salary"]
-      tg_arn    = var.target_group_arns["salary"]
+      subnet_ids = var.backend_subnet_ids
+      sg_id      = var.backend_sg_ids["salary"]
+      tg_arn     = var.target_group_arns["salary"]
     }
     notification = {
-      subnet_id = var.backend_subnet_id
-      sg_id     = var.backend_sg_ids["notification"]
-      tg_arn    = var.target_group_arns["notification"]
+      subnet_ids = var.backend_subnet_ids
+      sg_id      = var.backend_sg_ids["notification"]
+      tg_arn     = var.target_group_arns["notification"]
     }
   }
 
@@ -106,7 +106,7 @@ resource "aws_autoscaling_group" "this" {
   desired_capacity    = 1
   max_size            = 2
   min_size            = 1
-  vpc_zone_identifier = [each.value.subnet_id]
+  vpc_zone_identifier = each.value.subnet_ids
   target_group_arns   = [each.value.tg_arn]
   health_check_type   = "ELB"
 

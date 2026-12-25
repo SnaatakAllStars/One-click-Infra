@@ -70,6 +70,37 @@ resource "aws_subnet" "database" {
   }
 }
 
+# Private Subnets (ap-south-1b)
+resource "aws_subnet" "frontend_b" {
+  vpc_id            = aws_vpc.this.id
+  cidr_block        = "10.0.2.32/27"
+  availability_zone = var.azs[1]
+
+  tags = {
+    Name = "${var.name_prefix}-frontend-b"
+  }
+}
+
+resource "aws_subnet" "backend_b" {
+  vpc_id            = aws_vpc.this.id
+  cidr_block        = "10.0.1.128/25"
+  availability_zone = var.azs[1]
+
+  tags = {
+    Name = "${var.name_prefix}-backend-b"
+  }
+}
+
+resource "aws_subnet" "database_b" {
+  vpc_id            = aws_vpc.this.id
+  cidr_block        = "10.0.2.64/27"
+  availability_zone = var.azs[1]
+
+  tags = {
+    Name = "${var.name_prefix}-database-b"
+  }
+}
+
 # NAT Gateway in public-a
 resource "aws_eip" "nat" {
   domain = "vpc"
@@ -143,10 +174,25 @@ resource "aws_route_table_association" "database" {
   route_table_id = aws_route_table.private.id
 }
 
+resource "aws_route_table_association" "frontend_b" {
+  subnet_id      = aws_subnet.frontend_b.id
+  route_table_id = aws_route_table.private.id
+}
+
+resource "aws_route_table_association" "backend_b" {
+  subnet_id      = aws_subnet.backend_b.id
+  route_table_id = aws_route_table.private.id
+}
+
+resource "aws_route_table_association" "database_b" {
+  subnet_id      = aws_subnet.database_b.id
+  route_table_id = aws_route_table.private.id
+}
+
 # Specific NACLs for Private Subnets (Frontend, Backend, Database)
 resource "aws_network_acl" "frontend" {
   vpc_id     = aws_vpc.this.id
-  subnet_ids = [aws_subnet.frontend.id]
+  subnet_ids = [aws_subnet.frontend.id, aws_subnet.frontend_b.id]
 
   # ALB -> Frontend (3000)
   ingress {
@@ -240,7 +286,7 @@ resource "aws_network_acl" "frontend" {
 
 resource "aws_network_acl" "backend" {
   vpc_id     = aws_vpc.this.id
-  subnet_ids = [aws_subnet.backend.id]
+  subnet_ids = [aws_subnet.backend.id, aws_subnet.backend_b.id]
 
   # ALB -> Backend (8080-8085)
   ingress {
@@ -353,7 +399,7 @@ resource "aws_network_acl" "backend" {
 
 resource "aws_network_acl" "database" {
   vpc_id     = aws_vpc.this.id
-  subnet_ids = [aws_subnet.database.id]
+  subnet_ids = [aws_subnet.database.id, aws_subnet.database_b.id]
 
   # Frontend -> Redis (6379)
   ingress {

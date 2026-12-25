@@ -43,12 +43,12 @@ variable "public_a_subnet_id" {
   type = string
 }
 
-variable "frontend_subnet_id" {
-  type = string
+variable "frontend_subnet_ids" {
+  type = list(string)
 }
 
-variable "backend_subnet_id" {
-  type = string
+variable "backend_subnet_ids" {
+  type = list(string)
 }
 
 variable "database_subnet_id" {
