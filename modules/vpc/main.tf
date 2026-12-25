@@ -143,30 +143,41 @@ resource "aws_route_table_association" "database" {
   route_table_id = aws_route_table.private.id
 }
 
-# NACLs for Private Subnets (Frontend, Backend, Database)
-locals {
-  private_subnets = {
-    frontend = aws_subnet.frontend.id
-    backend  = aws_subnet.backend.id
-    database = aws_subnet.database.id
-  }
-}
-
-resource "aws_network_acl" "private" {
-  for_each   = local.private_subnets
+# Specific NACLs for Private Subnets (Frontend, Backend, Database)
+resource "aws_network_acl" "frontend" {
   vpc_id     = aws_vpc.this.id
-  subnet_ids = [each.value]
+  subnet_ids = [aws_subnet.frontend.id]
 
+  # ALB -> Frontend (3000)
   ingress {
-    protocol   = "-1"
+    protocol   = "tcp"
     rule_no    = 100
     action     = "allow"
-    cidr_block = var.vpc_cidr
-    from_port  = 0
-    to_port    = 0
+    cidr_block = var.public_subnet_cidrs[0]
+    from_port  = 3000
+    to_port    = 3000
   }
 
-  # Allow ephemeral return traffic from NAT/Internet
+  ingress {
+    protocol   = "tcp"
+    rule_no    = 110
+    action     = "allow"
+    cidr_block = var.public_subnet_cidrs[1]
+    from_port  = 3000
+    to_port    = 3000
+  }
+
+  # Bastion -> Frontend (SSH)
+  ingress {
+    protocol   = "tcp"
+    rule_no    = 120
+    action     = "allow"
+    cidr_block = var.public_subnet_cidrs[0]
+    from_port  = 22
+    to_port    = 22
+  }
+
+  # Ephemeral return traffic
   ingress {
     protocol   = "tcp"
     rule_no    = 200
@@ -176,16 +187,261 @@ resource "aws_network_acl" "private" {
     to_port    = 65535
   }
 
+  # Outbound to Backend, Redis, HTTP/HTTPS, and ephemeral return
   egress {
-    protocol   = "-1"
+    protocol   = "tcp"
     rule_no    = 100
     action     = "allow"
+    cidr_block = var.backend_subnet_cidr
+    from_port  = 8080
+    to_port    = 8085
+  }
+
+  egress {
+    protocol   = "tcp"
+    rule_no    = 110
+    action     = "allow"
+    cidr_block = var.database_subnet_cidr
+    from_port  = 6379
+    to_port    = 6379
+  }
+
+  egress {
+    protocol   = "tcp"
+    rule_no    = 120
+    action     = "allow"
     cidr_block = "0.0.0.0/0"
-    from_port  = 0
-    to_port    = 0
+    from_port  = 80
+    to_port    = 80
+  }
+
+  egress {
+    protocol   = "tcp"
+    rule_no    = 130
+    action     = "allow"
+    cidr_block = "0.0.0.0/0"
+    from_port  = 443
+    to_port    = 443
+  }
+
+  egress {
+    protocol   = "tcp"
+    rule_no    = 200
+    action     = "allow"
+    cidr_block = "0.0.0.0/0"
+    from_port  = 1024
+    to_port    = 65535
   }
 
   tags = {
-    Name = "${var.name_prefix}-${each.key}-nacl"
+    Name = "${var.name_prefix}-frontend-nacl"
+  }
+}
+
+resource "aws_network_acl" "backend" {
+  vpc_id     = aws_vpc.this.id
+  subnet_ids = [aws_subnet.backend.id]
+
+  # ALB -> Backend (8080-8085)
+  ingress {
+    protocol   = "tcp"
+    rule_no    = 100
+    action     = "allow"
+    cidr_block = var.public_subnet_cidrs[0]
+    from_port  = 8080
+    to_port    = 8085
+  }
+
+  ingress {
+    protocol   = "tcp"
+    rule_no    = 110
+    action     = "allow"
+    cidr_block = var.public_subnet_cidrs[1]
+    from_port  = 8080
+    to_port    = 8085
+  }
+
+  # Frontend -> Backend (8080-8085)
+  ingress {
+    protocol   = "tcp"
+    rule_no    = 120
+    action     = "allow"
+    cidr_block = var.frontend_subnet_cidr
+    from_port  = 8080
+    to_port    = 8085
+  }
+
+  # Bastion -> Backend (SSH)
+  ingress {
+    protocol   = "tcp"
+    rule_no    = 130
+    action     = "allow"
+    cidr_block = var.public_subnet_cidrs[0]
+    from_port  = 22
+    to_port    = 22
+  }
+
+  # Ephemeral return traffic
+  ingress {
+    protocol   = "tcp"
+    rule_no    = 200
+    action     = "allow"
+    cidr_block = "0.0.0.0/0"
+    from_port  = 1024
+    to_port    = 65535
+  }
+
+  # Outbound to Databases (Redis, ScyllaDB, PostgreSQL), HTTP/HTTPS, and ephemeral return
+  egress {
+    protocol   = "tcp"
+    rule_no    = 100
+    action     = "allow"
+    cidr_block = var.database_subnet_cidr
+    from_port  = 6379
+    to_port    = 6379
+  }
+
+  egress {
+    protocol   = "tcp"
+    rule_no    = 110
+    action     = "allow"
+    cidr_block = var.database_subnet_cidr
+    from_port  = 9042
+    to_port    = 9042
+  }
+
+  egress {
+    protocol   = "tcp"
+    rule_no    = 120
+    action     = "allow"
+    cidr_block = var.database_subnet_cidr
+    from_port  = 5432
+    to_port    = 5432
+  }
+
+  egress {
+    protocol   = "tcp"
+    rule_no    = 130
+    action     = "allow"
+    cidr_block = "0.0.0.0/0"
+    from_port  = 80
+    to_port    = 80
+  }
+
+  egress {
+    protocol   = "tcp"
+    rule_no    = 140
+    action     = "allow"
+    cidr_block = "0.0.0.0/0"
+    from_port  = 443
+    to_port    = 443
+  }
+
+  egress {
+    protocol   = "tcp"
+    rule_no    = 200
+    action     = "allow"
+    cidr_block = "0.0.0.0/0"
+    from_port  = 1024
+    to_port    = 65535
+  }
+
+  tags = {
+    Name = "${var.name_prefix}-backend-nacl"
+  }
+}
+
+resource "aws_network_acl" "database" {
+  vpc_id     = aws_vpc.this.id
+  subnet_ids = [aws_subnet.database.id]
+
+  # Frontend -> Redis (6379)
+  ingress {
+    protocol   = "tcp"
+    rule_no    = 100
+    action     = "allow"
+    cidr_block = var.frontend_subnet_cidr
+    from_port  = 6379
+    to_port    = 6379
+  }
+
+  # Backend -> Redis (6379), ScyllaDB (9042), PostgreSQL (5432)
+  ingress {
+    protocol   = "tcp"
+    rule_no    = 110
+    action     = "allow"
+    cidr_block = var.backend_subnet_cidr
+    from_port  = 6379
+    to_port    = 6379
+  }
+
+  ingress {
+    protocol   = "tcp"
+    rule_no    = 120
+    action     = "allow"
+    cidr_block = var.backend_subnet_cidr
+    from_port  = 9042
+    to_port    = 9042
+  }
+
+  ingress {
+    protocol   = "tcp"
+    rule_no    = 130
+    action     = "allow"
+    cidr_block = var.backend_subnet_cidr
+    from_port  = 5432
+    to_port    = 5432
+  }
+
+  # Bastion -> Database (SSH)
+  ingress {
+    protocol   = "tcp"
+    rule_no    = 140
+    action     = "allow"
+    cidr_block = var.public_subnet_cidrs[0]
+    from_port  = 22
+    to_port    = 22
+  }
+
+  # Ephemeral return traffic
+  ingress {
+    protocol   = "tcp"
+    rule_no    = 200
+    action     = "allow"
+    cidr_block = "0.0.0.0/0"
+    from_port  = 1024
+    to_port    = 65535
+  }
+
+  # Outbound HTTP/HTTPS (package installs via NAT) and ephemeral return
+  egress {
+    protocol   = "tcp"
+    rule_no    = 100
+    action     = "allow"
+    cidr_block = "0.0.0.0/0"
+    from_port  = 80
+    to_port    = 80
+  }
+
+  egress {
+    protocol   = "tcp"
+    rule_no    = 110
+    action     = "allow"
+    cidr_block = "0.0.0.0/0"
+    from_port  = 443
+    to_port    = 443
+  }
+
+  egress {
+    protocol   = "tcp"
+    rule_no    = 200
+    action     = "allow"
+    cidr_block = "0.0.0.0/0"
+    from_port  = 1024
+    to_port    = 65535
+  }
+
+  tags = {
+    Name = "${var.name_prefix}-database-nacl"
   }
 }
